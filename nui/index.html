@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gang Dealer Config</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --surface: #0b1420;
+    --border:  #1a2d45;
+    --accent:  #00e5ff;
+    --accent2: #ff3d71;
+    --text:    #c8dce8;
+    --muted:   #3a5470;
+    --success: #00ff88;
+    --mono:    'Share Tech Mono', monospace;
+    --display: 'Orbitron', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: transparent; font-family: var(--mono); color: var(--text); height: 100vh; overflow: hidden; }
+
+  #wrapper {
+    display: none;
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(3px);
+    z-index: 100;
+  }
+  #wrapper.visible { display: flex; }
+
+  #panel {
+    position: relative;
+    width: 780px;
+    max-height: 88vh;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--accent);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 60px rgba(0,229,255,0.08);
+    animation: slideIn 0.22s cubic-bezier(0.2,0,0,1) both;
+  }
+  @keyframes slideIn {
+    from { opacity:0; transform: translateY(-16px) scale(0.98); }
+    to   { opacity:1; transform: none; }
+  }
+  #panel::after {
+    content:''; position:absolute; inset:0; pointer-events:none; z-index:200;
+    background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.04) 2px,rgba(0,0,0,0.04) 4px);
+  }
+
+  .header {
+    padding: 16px 24px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(0,229,255,0.03);
+    flex-shrink: 0;
+  }
+  .header-icon { width:36px;height:36px;border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:16px;flex-shrink:0; }
+  .header-text h1 { font-family:var(--display);font-size:13px;font-weight:700;letter-spacing:.15em;color:var(--accent);text-transform:uppercase; }
+  .header-text p  { font-size:10px;color:var(--muted);letter-spacing:.08em;margin-top:2px; }
+  .header-badge   { margin-left:auto;background:rgba(255,61,113,.15);border:1px solid var(--accent2);color:var(--accent2);font-size:9px;letter-spacing:.12em;padding:3px 8px;font-family:var(--display); }
+  .btn-close { background:none;border:1px solid var(--border);color:var(--muted);width:28px;height:28px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s;margin-left:8px; }
+  .btn-close:hover { border-color:var(--accent2);color:var(--accent2); }
+
+  .tabs { display:flex;border-bottom:1px solid var(--border);background:rgba(0,0,0,.2);padding:0 24px;flex-shrink:0; }
+  .tab { padding:10px 18px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;font-family:var(--display);user-select:none; }
+  .tab:hover { color:var(--text); }
+  .tab.active { color:var(--accent);border-bottom-color:var(--accent); }
+
+  .body { flex:1;overflow-y:auto;padding:20px 24px;scrollbar-width:thin;scrollbar-color:var(--border) transparent;min-height:0; }
+
+  .section-title { font-family:var(--display);font-size:9px;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px; }
+  .section-title::after { content:'';flex:1;height:1px;background:var(--border); }
+
+  .gang-grid { display:flex;flex-direction:column;gap:8px; }
+  .gang-card { border:1px solid var(--border);background:rgba(0,0,0,.3);transition:border-color .15s; }
+  .gang-card:hover { border-color:rgba(0,229,255,.4); }
+  .gang-card.expanded { border-color:var(--accent); }
+
+  .gang-header { display:flex;align-items:center;padding:10px 14px;cursor:pointer;gap:10px;user-select:none; }
+  .gang-dot { width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:all .2s; }
+  .gang-card.has-coords .gang-dot { background:var(--success);box-shadow:0 0 6px var(--success); }
+  .gang-name { font-family:var(--display);font-size:11px;letter-spacing:.12em;color:var(--text);flex:1; }
+  .gang-coords-preview { font-size:10px;color:var(--muted); }
+  .gang-card.has-coords .gang-coords-preview { color:var(--accent); }
+  .gang-chevron { color:var(--muted);font-size:10px;transition:transform .2s;flex-shrink:0; }
+  .gang-card.expanded .gang-chevron { transform:rotate(90deg); }
+
+  .gang-body { display:none;padding:0 14px 14px;border-top:1px solid var(--border); }
+  .gang-card.expanded .gang-body { display:block; }
+
+  .coord-row { display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:12px; }
+  .model-row { margin-top:8px; }
+  .input-group label { font-size:9px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;display:block;margin-bottom:4px; }
+  .input-group input { width:100%;background:rgba(0,0,0,.5);border:1px solid var(--border);color:var(--accent);font-family:var(--mono);font-size:12px;padding:6px 8px;outline:none;transition:border-color .15s;-moz-appearance:textfield; }
+  .input-group input::-webkit-outer-spin-button,.input-group input::-webkit-inner-spin-button { -webkit-appearance:none; }
+  .input-group input:focus { border-color:var(--accent); }
+  .input-group input::placeholder { color:var(--muted);font-size:11px; }
+
+  .gang-actions { display:flex;gap:6px;margin-top:12px; }
+  .btn { font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:7px 14px;border:1px solid;cursor:pointer;transition:all .15s;text-transform:uppercase; }
+  .btn-primary { background:rgba(0,229,255,.1);border-color:var(--accent);color:var(--accent); }
+  .btn-primary:hover { background:rgba(0,229,255,.22); }
+  .btn-ghost { background:transparent;border-color:var(--border);color:var(--muted); }
+  .btn-ghost:hover { border-color:var(--text);color:var(--text); }
+
+  .zone-list { display:flex;flex-direction:column;gap:6px; }
+  .zone-item { display:grid;grid-template-columns:28px 1fr 1fr 1fr auto;gap:6px;align-items:center;padding:8px 10px;border:1px solid var(--border);background:rgba(0,0,0,.3); }
+  .zone-num { font-family:var(--display);font-size:9px;color:var(--muted);text-align:center; }
+  .zone-item input { background:rgba(0,0,0,.4);border:1px solid var(--border);color:var(--accent);font-family:var(--mono);font-size:11px;padding:4px 6px;outline:none;width:100%;-moz-appearance:textfield; }
+  .zone-item input::-webkit-outer-spin-button,.zone-item input::-webkit-inner-spin-button { -webkit-appearance:none; }
+  .zone-item input:focus { border-color:var(--accent); }
+  .btn-remove { background:none;border:1px solid var(--border);color:var(--muted);width:22px;height:22px;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0; }
+  .btn-remove:hover { border-color:var(--accent2);color:var(--accent2); }
+  .btn-add-zone { margin-top:8px;width:100%;padding:8px;background:transparent;border:1px dashed var(--border);color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:.08em;cursor:pointer;transition:all .15s; }
+  .btn-add-zone:hover { border-color:var(--accent);color:var(--accent); }
+
+  .footer { padding:12px 24px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.25);flex-shrink:0; }
+  .status-msg { flex:1;font-size:10px;color:var(--muted);letter-spacing:.06em; }
+  .status-msg.ok  { color:var(--success); }
+  .status-msg.err { color:var(--accent2); }
+  .btn-save-all { font-family:var(--display);font-size:10px;letter-spacing:.12em;padding:9px 22px;background:rgba(0,229,255,.12);border:1px solid var(--accent);color:var(--accent);cursor:pointer;transition:all .15s;text-transform:uppercase; }
+  .btn-save-all:hover { background:rgba(0,229,255,.25);box-shadow:0 0 20px rgba(0,229,255,.15); }
+
+  #toast { position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--surface);border:1px solid var(--accent);color:var(--accent);font-family:var(--mono);font-size:11px;letter-spacing:.08em;padding:10px 20px;opacity:0;pointer-events:none;z-index:500;transition:all .25s; }
+  #toast.show { opacity:1;transform:translateX(-50%) translateY(0); }
+  #toast.err  { border-color:var(--accent2);color:var(--accent2); }
+</style>
+</head>
+<body>
+
+<div id="wrapper">
+  <div id="panel">
+    <div class="header">
+      <div class="header-icon">⬡</div>
+      <div class="header-text">
+        <h1>Gang Dealer Config</h1>
+        <p>NPC Spawn Locations &amp; Sell Zones</p>
+      </div>
+      <div class="header-badge">ADMIN</div>
+      <button class="btn-close" id="btnClose">✕</button>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="gangs">Gangs</div>
+      <div class="tab" data-tab="sellzones">Sell Zones</div>
+    </div>
+
+    <div class="body">
+      <div id="tab-gangs" class="tab-content">
+        <div class="section-title">Spawn Position per Gang</div>
+        <div class="gang-grid" id="gangGrid"></div>
+      </div>
+      <div id="tab-sellzones" class="tab-content" style="display:none">
+        <div class="section-title">Sell Route Waypoints</div>
+        <div class="zone-list" id="zoneList"></div>
+        <button class="btn-add-zone" id="btnAddZone">+ Add Waypoint</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="status-msg" id="statusMsg">Ready.</div>
+      <button class="btn btn-ghost" id="btnGetPos">📍 Get My Pos</button>
+      <button class="btn-save-all" id="btnSaveAll">Save All</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const RESOURCE_NAME = (typeof GetParentResourceName === 'function')
+  ? GetParentResourceName()
+  : 'qb-gangdealer';
+
+let gangs        = {};
+let sellZones    = [];
+let selectedGang = null;
+let toastTimer   = null;
+
+function nuiFetch(endpoint, payload) {
+  fetch('https://' + RESOURCE_NAME + '/' + endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  }).catch(function(err) { console.error('[gangdealer NUI]', err); });
+}
+
+const wrapper = document.getElementById('wrapper');
+
+function openPanel() {
+  wrapper.classList.add('visible');
+  // restart animation
+  var p = document.getElementById('panel');
+  p.style.animation = 'none';
+  void p.offsetHeight;
+  p.style.animation = '';
+}
+
+function closePanel() {
+  wrapper.classList.remove('visible');
+  nuiFetch('closePanel', {});
+}
+
+window.addEventListener('message', function(e) {
+  var data = e.data;
+  if (!data || !data.action) return;
+
+  if (data.action === 'openPanel') {
+    gangs     = data.gangs     || {};
+    sellZones = data.sellZones || [];
+    renderGangs();
+    renderZones();
+    setStatus('Loaded ' + Object.keys(gangs).length + ' gang(s).', '');
+    openPanel();
+    return;
+  }
+  if (data.action === 'closePanel') {
+    closePanel();
+    return;
+  }
+  if (data.action === 'playerPos') {
+    if (selectedGang && gangs[selectedGang]) {
+      var g = gangs[selectedGang];
+      g.x = parseFloat(data.x.toFixed(1));
+      g.y = parseFloat(data.y.toFixed(1));
+      g.z = parseFloat(data.z.toFixed(1));
+      g.h = parseFloat(data.h.toFixed(1));
+      renderGangs();
+      var card = document.querySelector('.gang-card[data-gang="' + selectedGang + '"]');
+      if (card) card.classList.add('expanded');
+      showToast('Position set for ' + gangs[selectedGang].label);
+      setStatus('Position applied to ' + gangs[selectedGang].label + '.', 'ok');
+    }
+    return;
+  }
+});
+
+function renderGangs() {
+  var grid = document.getElementById('gangGrid');
+  var openKey = null;
+  var exp = document.querySelector('.gang-card.expanded');
+  if (exp) openKey = exp.dataset.gang;
+  grid.innerHTML = '';
+
+  for (var key in gangs) {
+    (function(k) {
+      var g = gangs[k];
+      var hasCoords = (g.x !== 0 || g.y !== 0 || g.z !== 0);
+      var preview = hasCoords
+        ? parseFloat(g.x).toFixed(1) + ', ' + parseFloat(g.y).toFixed(1) + ', ' + parseFloat(g.z).toFixed(1)
+        : 'not set';
+
+      var card = document.createElement('div');
+      card.className = 'gang-card' + (hasCoords ? ' has-coords' : '') + (k === openKey ? ' expanded' : '');
+      card.dataset.gang = k;
+
+      card.innerHTML =
+        '<div class="gang-header">' +
+          '<div class="gang-dot"></div>' +
+          '<div class="gang-name">' + g.label + '</div>' +
+          '<div class="gang-coords-preview">' + preview + '</div>' +
+          '<div class="gang-chevron">▶</div>' +
+        '</div>' +
+        '<div class="gang-body">' +
+          '<div class="coord-row">' +
+            '<div class="input-group"><label>X</label><input type="number" step="0.1" placeholder="0.0" value="' + (g.x || 0) + '" data-field="x"></div>' +
+            '<div class="input-group"><label>Y</label><input type="number" step="0.1" placeholder="0.0" value="' + (g.y || 0) + '" data-field="y"></div>' +
+            '<div class="input-group"><label>Z</label><input type="number" step="0.1" placeholder="0.0" value="' + (g.z || 0) + '" data-field="z"></div>' +
+            '<div class="input-group"><label>Heading</label><input type="number" step="0.1" placeholder="0.0" value="' + (g.h || 0) + '" data-field="h"></div>' +
+          '</div>' +
+          '<div class="model-row"><div class="input-group"><label>NPC Model</label><input type="text" placeholder="g_m_y_ballaorig_01" value="' + (g.npcModel || '') + '" data-field="npcModel"></div></div>' +
+          '<div class="gang-actions">' +
+            '<button class="btn btn-ghost btn-use-pos">📍 Use My Position</button>' +
+            '<button class="btn btn-primary btn-apply">Apply</button>' +
+          '</div>' +
+        '</div>';
+
+      card.querySelector('.gang-header').addEventListener('click', function() {
+        var isOpen = card.classList.contains('expanded');
+        document.querySelectorAll('.gang-card').forEach(function(c) { c.classList.remove('expanded'); });
+        if (!isOpen) card.classList.add('expanded');
+      });
+
+      card.querySelectorAll('input').forEach(function(inp) {
+        inp.addEventListener('input', function() {
+          var f = inp.dataset.field;
+          gangs[k][f] = (f === 'npcModel') ? inp.value.trim() : (parseFloat(inp.value) || 0);
+          var hc = (gangs[k].x !== 0 || gangs[k].y !== 0);
+          card.classList.toggle('has-coords', hc);
+          card.querySelector('.gang-coords-preview').textContent = hc
+            ? parseFloat(gangs[k].x).toFixed(1) + ', ' + parseFloat(gangs[k].y).toFixed(1) + ', ' + parseFloat(gangs[k].z).toFixed(1)
+            : 'not set';
+        });
+        inp.addEventListener('click', function(e) { e.stopPropagation(); });
+      });
+
+      card.querySelector('.btn-use-pos').addEventListener('click', function(e) {
+        e.stopPropagation();
+        selectedGang = k;
+        nuiFetch('getPlayerPos', {});
+        setStatus('Fetching coords for ' + g.label + '...', '');
+      });
+
+      card.querySelector('.btn-apply').addEventListener('click', function(e) {
+        e.stopPropagation();
+        nuiFetch('saveGang', { gang: k, data: gangs[k] });
+        showToast('Saved ' + g.label + '!');
+        setStatus('Saved ' + g.label + '.', 'ok');
+      });
+
+      grid.appendChild(card);
+    })(key);
+  }
+}
+
+function renderZones() {
+  var list = document.getElementById('zoneList');
+  list.innerHTML = '';
+  sellZones.forEach(function(zone, idx) {
+    var item = document.createElement('div');
+    item.className = 'zone-item';
+    item.innerHTML =
+      '<div class="zone-num">' + (idx + 1) + '</div>' +
+      '<input type="number" step="0.1" placeholder="X" value="' + (zone.coords && zone.coords.x || 0) + '" data-idx="' + idx + '" data-field="x">' +
+      '<input type="number" step="0.1" placeholder="Y" value="' + (zone.coords && zone.coords.y || 0) + '" data-idx="' + idx + '" data-field="y">' +
+      '<input type="number" step="0.1" placeholder="Z" value="' + (zone.coords && zone.coords.z || 0) + '" data-idx="' + idx + '" data-field="z">' +
+      '<button class="btn-remove">✕</button>';
+
+    item.querySelectorAll('input').forEach(function(inp) {
+      inp.addEventListener('input', function() {
+        var i = parseInt(inp.dataset.idx);
+        var f = inp.dataset.field;
+        if (!sellZones[i]) return;
+        if (!sellZones[i].coords) sellZones[i].coords = {};
+        sellZones[i].coords[f] = parseFloat(inp.value) || 0;
+      });
+    });
+    item.querySelector('.btn-remove').addEventListener('click', function() {
+      sellZones.splice(idx, 1);
+      renderZones();
+    });
+    list.appendChild(item);
+  });
+}
+
+document.getElementById('btnAddZone').addEventListener('click', function() {
+  sellZones.push({ coords: { x: 0, y: 0, z: 0 }, label: 'Zone ' + (sellZones.length + 1) });
+  renderZones();
+});
+
+document.querySelectorAll('.tab').forEach(function(tab) {
+  tab.addEventListener('click', function() {
+    document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+    document.querySelectorAll('.tab-content').forEach(function(c) { c.style.display = 'none'; });
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).style.display = 'block';
+  });
+});
+
+document.getElementById('btnSaveAll').addEventListener('click', function() {
+  nuiFetch('saveAll', { gangs: gangs, sellZones: sellZones });
+  showToast('All changes saved!');
+  setStatus('Saved ' + Object.keys(gangs).length + ' gang(s) and ' + sellZones.length + ' zone(s).', 'ok');
+});
+
+document.getElementById('btnGetPos').addEventListener('click', function() {
+  var expanded = document.querySelector('.gang-card.expanded');
+  if (expanded) {
+    selectedGang = expanded.dataset.gang;
+    nuiFetch('getPlayerPos', {});
+    setStatus('Fetching position for ' + gangs[selectedGang].label + '...', '');
+  } else {
+    setStatus('Expand a gang card first, then click Get My Pos.', 'err');
+    showToast('Open a gang card first!', true);
+  }
+});
+
+document.getElementById('btnClose').addEventListener('click', closePanel);
+wrapper.addEventListener('click', function(e) { if (e.target === wrapper) closePanel(); });
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closePanel(); });
+
+function setStatus(msg, type) {
+  var el = document.getElementById('statusMsg');
+  el.textContent = msg;
+  el.className = 'status-msg ' + (type || '');
+}
+
+function showToast(msg, isErr) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { t.className = ''; }, 2800);
+}
+</script>
+</body>
+</html>
